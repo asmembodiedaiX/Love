@@ -32,8 +32,8 @@ jobs:
         run: |
           $text = (Get-Content scripts/install.ps1 -Raw).Replace('__REPO__', '${{ github.repository }}')
           New-Item -ItemType Directory -Force dist | Out-Null
-          # 带 BOM 写出，避免 Windows PowerShell 5.1 按 ANSI 解码 UTF-8 中文
-          [System.IO.File]::WriteAllText("$PWD/dist/install.ps1", $text, [System.Text.UTF8Encoding]::new($true))
+          # 纯 ASCII 内容、无 BOM：Windows PowerShell 5.1 的 irm 按 ANSI 解码，BOM 会导致 iex 解析失败
+          [System.IO.File]::WriteAllText("$PWD/dist/install.ps1", $text, [System.Text.UTF8Encoding]::new($false))
 
       - name: 发布到 latest Release
         uses: softprops/action-gh-release@v2
