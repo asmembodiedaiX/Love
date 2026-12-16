@@ -1,0 +1,54 @@
+name: Build and Release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-latest
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 Rust 工具链
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: 缓存 Cargo 构建产物
+        uses: Swatinem/rust-cache@v2
+
+      - name: 构建 release 二进制
+        run: cargo build --release --locked
+
+      - name: 生成 install.ps1
+        shell: pwsh
+        run: |
+          $text = (Get-Content scripts/install.ps1 -Raw).Replace('__REPO__', '${{ github.repository }}')
+          New-Item -ItemType Directory -Force dist | Out-Null
+          # 带 BOM 写出，避免 Windows PowerShell 5.1 按 ANSI 解码 UTF-8 中文
+          [System.IO.File]::WriteAllText("$PWD/dist/install.ps1", $text, [System.Text.UTF8Encoding]::new($true))
+
+      - name: 发布到 latest Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: Latest build
+          body: |
+            由 main 分支最近一次提交自动构建（${{ github.sha }}）。
+            安装：
+            ```
+            powershell -ExecutionPolicy ByPass -c "irm https://github.com/${{ github.repository }}/releases/latest/download/install.ps1 | iex"
+            ```
+          files: |
+            target/release/love.exe
+            target/release/love-shim.exe
+            dist/install.ps1
+          overwrite_files: true
+          make_latest: true
