@@ -785,6 +785,9 @@ fn cmd_run(root: &Path, argv: Vec<String>) -> Result<()> {
         let first = &argv[0];
         if first == "python" || first == "python3" {
             (Some(interpreter), &argv[1..])
+        } else if first.starts_with('-') {
+            // 以 - 开头（如 -m module、-c code、-V）视为传给解释器的参数
+            (Some(interpreter), &argv[..])
         } else if first.to_ascii_lowercase().ends_with(".py") {
             (Some(interpreter), &argv[..])
         } else if cfg!(target_os = "windows") && scripts.join(format!("{}.cmd", first)).exists() {

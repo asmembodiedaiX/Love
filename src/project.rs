@@ -1,9 +1,22 @@
 //! 项目清单 `love.toml` 与项目内约定路径。
 
-use anyhow::{Context, Result};
+use anyhow::{bail, Context, Result};
 use std::path::{Path, PathBuf};
 
 pub const MANIFEST: &str = "love.toml";
+
+/// 从 `start` 开始逐级向上查找 love.toml
+fn find_manifest(start: &Path) -> Option<PathBuf> {
+    let mut dir = Some(start);
+    while let Some(d) = dir {
+        let candidate = d.join(MANIFEST);
+        if candidate.is_file() {
+            return Some(candidate);
+        }
+        dir = d.parent();
+    }
+    None
+}
 pub const LOCKFILE: &str = "love.lock";
 pub const ENV_DIR: &str = ".venv";
 
@@ -62,14 +75,24 @@ pub struct Project {
 
 impl Project {
     pub fn load(root: &Path) -> Result<Project> {
-        let path = root.join(MANIFEST);
-        let text = std::fs::read_to_string(&path).with_context(|| {
-            format!(
-                "未找到 {}，请先执行 `love init`（路径: {}）",
-                MANIFEST,
-                path.display()
-            )
-        })?;
+        // 从当前目录向上查找 love.toml，允许在项目子目录中执行命令
+        let path = match find_manifest(root) {
+            Some(p) => p,
+            None => {
+                let probe = root.join(MANIFEST);
+                bail!(
+                    "未找到 {}，请先执行 `love init`（路径: {}）",
+                    MANIFEST,
+                    probe.display()
+                );
+            }
+        };
+        let project_root = path
+            .parent()
+            .map(|p| p.to_path_buf())
+            .unwrap_or_else(|| root.to_path_buf());
+        let text = std::fs::read_to_string(&path)
+            .with_context(|| format!("读取 {} 失败", path.display()))?;
         let manifest: Manifest =
             toml::from_str(&text).with_context(|| format!("解析 {} 失败", path.display()))?;
         let req_py = if manifest.project.requires_python.trim().is_empty() {
@@ -79,7 +102,7 @@ impl Project {
         };
         let love = manifest.tool.and_then(|t| t.love).unwrap_or_default();
         Ok(Project {
-            root: root.to_path_buf(),
+            root: project_root,
             name: manifest.project.name,
             requires_python: req_py,
             dependencies: manifest.project.dependencies,
@@ -230,6 +253,23 @@ mod tests {
             text.contains("requires-python = \">=3.14\""),
             "其它字段不变: {text}"
         );
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn load_searches_parent_directories() {
+        let dir = std::env::temp_dir().join(format!("love-proj-parent-{}", std::process::id()));
+        let nested = dir.join("a").join("b");
+        std::fs::create_dir_all(&nested).unwrap();
+        std::fs::write(
+            dir.join(MANIFEST),
+            "[project]\nname = \"demo\"\ndependencies = [\"rich\"]\n",
+        )
+        .unwrap();
+        let p = Project::load(&nested).unwrap();
+        assert_eq!(p.root, dir);
+        assert_eq!(p.name, "demo");
+        assert_eq!(p.dependencies, vec!["rich".to_string()]);
         std::fs::remove_dir_all(&dir).ok();
     }
 

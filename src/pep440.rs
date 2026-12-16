@@ -104,6 +104,8 @@ impl Version {
                 } else {
                     cursor += 1;
                 }
+                // 允许关键字与数字之间有 . - _ 分隔符，如 `1.0.post.1`
+                cursor += skip_separator(&rest[cursor..]);
                 let (num, used) = take_number(&rest[cursor..]);
                 post = Some(num.unwrap_or(0));
                 cursor += used;
@@ -111,6 +113,7 @@ impl Version {
             }
             if tail.starts_with("dev") {
                 cursor += 3;
+                cursor += skip_separator(&rest[cursor..]);
                 let (num, used) = take_number(&rest[cursor..]);
                 dev = Some(num.unwrap_or(0));
                 cursor += used;
@@ -129,6 +132,8 @@ impl Version {
             ] {
                 if tail.starts_with(k) {
                     cursor += k.len();
+                    // 允许关键字与数字之间有 . - _ 分隔符，如 `2.0a.0`
+                    cursor += skip_separator(&rest[cursor..]);
                     let (num, used) = take_number(&rest[cursor..]);
                     pre = Some((kind, num.unwrap_or(0)));
                     cursor += used;
@@ -163,6 +168,13 @@ impl Version {
 
     pub fn minor(&self) -> u64 {
         self.release.get(1).copied().unwrap_or(0)
+    }
+}
+
+fn skip_separator(s: &str) -> usize {
+    match s.as_bytes().first() {
+        Some(b'.') | Some(b'-') | Some(b'_') => 1,
+        _ => 0,
     }
 }
 
@@ -530,6 +542,16 @@ mod tests {
         assert!(SpecifierSet::parse("==1.2.*").unwrap().matches(&v("1.2.7")));
         assert!(!SpecifierSet::parse("==1.2.*").unwrap().matches(&v("1.3.0")));
         assert!(SpecifierSet::parse("!=1.2.7").unwrap().matches(&v("1.2.8")));
+    }
+
+    #[test]
+    fn accepts_separator_between_prerelease_keyword_and_number() {
+        assert_eq!(v("2.0a.0").cmp(&v("2.0a0")), Ordering::Equal);
+        assert_eq!(v("1.0.rc.1").cmp(&v("1.0rc1")), Ordering::Equal);
+        assert_eq!(v("1.0.post.1").cmp(&v("1.0.post1")), Ordering::Equal);
+        let spec = SpecifierSet::parse("<2.0a.0,>=1.37.4").unwrap();
+        assert!(spec.matches(&v("1.37.4")));
+        assert!(!spec.matches(&v("2.0")));
     }
 
     #[test]
