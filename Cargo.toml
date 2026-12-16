@@ -1,0 +1,31 @@
+[package]
+name = "love"
+version = "0.1.0"
+edition = "2021"
+description = "Relocatable, offline-first Python environment manager"
+
+[[bin]]
+name = "love"
+path = "src/main.rs"
+
+[[bin]]
+name = "love-shim"
+path = "src/bin/love_shim.rs"
+
+[dependencies]
+anyhow = "1.0"
+clap = { version = "4.5", features = ["derive"] }
+console = "0.15"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+toml = { version = "0.8", features = ["preserve_order"] }
+sha2 = "0.10"
+hex = "0.4"
+ureq = "2.12"
+tar = "0.4"
+flate2 = "1.0"
+zip = { version = "2.2", default-features = false, features = ["deflate"] }
+walkdir = "2.5"
+
+[profile.release]
+opt-level = 2
