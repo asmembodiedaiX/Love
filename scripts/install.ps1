@@ -1,4 +1,4 @@
-# Love installer: downloads love.exe / love-shim.exe from GitHub Releases into %USERPROFILE%\.love\bin
+# Love installer: downloads love.exe / love-shim.exe from GitHub Releases into %USERPROFILE%\.local\bin
 # Usage: powershell -ExecutionPolicy ByPass -c "irm https://github.com/__REPO__/releases/latest/download/install.ps1 | iex"
 # Optional: set LOVE_INSTALL_MIRROR (e.g. https://gh-proxy.com) to speed up downloads
 
@@ -13,7 +13,7 @@ if ($env:LOVE_INSTALL_MIRROR) {
     $base = $env:LOVE_INSTALL_MIRROR.TrimEnd('/') + '/' + $base
 }
 
-$installDir = Join-Path $env:USERPROFILE '.love\bin'
+$installDir = Join-Path $env:USERPROFILE '.local\bin'
 New-Item -ItemType Directory -Force -Path $installDir | Out-Null
 
 foreach ($name in @('love.exe', 'love-shim.exe')) {
