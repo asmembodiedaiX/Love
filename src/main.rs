@@ -1,6 +1,7 @@
 mod audio;
 mod bundle;
 mod cache;
+mod convert;
 mod cpython;
 mod format;
 mod github;
@@ -153,6 +154,17 @@ enum Cmd {
     Format {
         /// 要格式化的 .toml 文件路径（如 love.toml）
         path: PathBuf,
+    },
+    /// 把 requirements.txt 转换为 love.toml
+    Convert {
+        /// 输入的 requirements 文件（如 requirements.txt）
+        input: PathBuf,
+        /// 输出的 love.toml 路径
+        #[arg(default_value = "love.toml")]
+        output: PathBuf,
+        /// 覆盖已存在的输出文件
+        #[arg(short, long)]
+        force: bool,
     },
 }
 
@@ -354,6 +366,27 @@ fn run(cli: Cli, offline: bool) -> Result<()> {
             } else {
                 println!("{} 已是规范格式，无需改动", path.display());
             }
+            Ok(())
+        }
+        Cmd::Convert {
+            input,
+            output,
+            force,
+        } => {
+            let report = convert::convert(&input, &output, force)?;
+            for warning in &report.warnings {
+                eprintln!("  ! {}", warning);
+            }
+            println!(
+                "已转换 {} 个依赖 → {}{}",
+                report.dependencies,
+                report.output.display(),
+                if report.skipped > 0 {
+                    format!("（跳过 {} 项）", report.skipped)
+                } else {
+                    String::new()
+                }
+            );
             Ok(())
         }
     }
